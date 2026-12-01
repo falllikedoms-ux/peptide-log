@@ -162,6 +162,28 @@ function alerts() {
   return out;
 }
 
+// Nudge when there is data on this phone and no backup in the last 7 days.
+function backupNudge() {
+  const s = S();
+  const t = today();
+  if (!(s.doses.length || s.checkins.length || s.labs.length)) return '';
+  if (s.settings.backupSnooze && s.settings.backupSnooze >= t) return '';
+  const last = s.settings.lastBackup;
+  if (last && last > addDays(t, -7)) return '';
+  const when = last ? `Last backup ${esc(prettyDate(last).toLowerCase())}.` : 'No backup yet on this phone.';
+  return `<div class="card warn backup-nudge">
+    <div class="strong">Time to back up</div>
+    <div class="small">${when} Your logs only live on this phone, and clearing browser data erases them.</div>
+    <div class="actions"><button class="primary" data-action="backup-now">Back up now</button><button class="ghost" data-action="backup-snooze">Tomorrow</button></div>
+  </div>`;
+}
+
+function backupNow() {
+  download(`dialed-in-backup-${today()}.json`, store.exportJson(), 'application/json');
+  store.setSettings({ lastBackup: today(), backupSnooze: '' });
+  toast('Backup saved to Downloads. Keep a copy in Google Drive');
+}
+
 function viewToday() {
   const d = ui.date;
   const sched = scheduledItems(d);
@@ -176,6 +198,7 @@ function viewToday() {
       <button class="ghost date-label" data-action="day" data-n="0">${esc(prettyDate(d))}</button>
       <button class="ghost" data-action="day" data-n="1" aria-label="Next day">›</button>
     </div>
+    ${d === today() ? backupNudge() : ''}
 
     ${al.length ? `<div class="card warn">${al.map((a) => `<div>⚠ ${a}</div>`).join('')}</div>` : ''}
 
@@ -1010,7 +1033,7 @@ function openSettings() {
     </div>
     <label>Body weight unit<select name="weightUnit">${options(['lb', 'kg'], st.weightUnit)}</select></label>
     <h3>Your data</h3>
-    <p class="muted small">Everything is stored only on this device (${s.doses.length} doses, ${s.checkins.length} check-ins, ${s.labs.length} lab panels, ${s.vials.length} vials, ${s.protocols.length} protocols). Back it up now and then.</p>
+    <p class="muted small">Everything is stored only on this device (${s.doses.length} doses, ${s.checkins.length} check-ins, ${s.labs.length} lab panels, ${s.vials.length} vials, ${s.protocols.length} protocols). ${s.settings.lastBackup ? `Last backup: ${esc(prettyDate(s.settings.lastBackup))}.` : 'Not backed up yet.'} You'll get a reminder on Today after 7 days.</p>
     <div class="actions wrap">
       <button type="button" class="primary" data-action="summary">Copy summary for Claude</button>
       <button type="button" class="ghost" data-action="export-json">Download backup</button>
@@ -1156,7 +1179,9 @@ document.addEventListener('click', (e) => {
       return openDoseForm({ amount: Number(c.dose), unit: c.doseUnit, ...(match ? { compoundId: match.compoundId, vialId: match.id } : {}) });
     }
     case 'export-csv': return exportCsv();
-    case 'export-json': return download(`dialed-in-backup-${today()}.json`, store.exportJson(), 'application/json');
+    case 'export-json': backupNow(); return;
+    case 'backup-now': backupNow(); return render();
+    case 'backup-snooze': store.setSettings({ backupSnooze: today() }); return render();
     case 'clear-all':
       if (confirm('Erase all doses, check-ins, labs, vials, protocols and compounds on this device? This cannot be undone.')) {
         store.clearAll(); closeModal(); render(); toast('Everything erased');
