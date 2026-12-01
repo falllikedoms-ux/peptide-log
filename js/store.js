@@ -15,7 +15,7 @@ const empty = () => ({
   doses: [],
   checkins: [], // one per day: weight, BP readings, night sweats, notes
   labs: [], // lab panels: date, label, fasted, notes, results[]
-  settings: { syringe: 'U-100', syringeMl: 1, weightUnit: 'lb', lastSummaryTo: '' },
+  settings: { syringe: 'U-100', syringeMl: 1, weightUnit: 'lb', lastSummaryTo: '', lastBackup: '', backupSnooze: '' },
 });
 
 // v1 (Peptide Log) had no checkins/labs; filling the missing arrays is the
