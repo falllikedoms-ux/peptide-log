@@ -1014,8 +1014,8 @@ function openSettings() {
     <div class="actions wrap">
       <button type="button" class="primary" data-action="summary">Copy summary for Claude</button>
       <button type="button" class="ghost" data-action="export-json">Download backup</button>
-      <label class="ghost button">Add entries from file<input type="file" accept="application/json,.json" data-action="merge-json" hidden></label>
-      <label class="ghost button">Restore backup (replaces all)<input type="file" accept="application/json,.json" data-action="import-json" hidden></label>
+      <label class="ghost button">Add entries from file<input type="file" data-action="merge-json" hidden></label>
+      <label class="ghost button">Restore backup (replaces all)<input type="file" data-action="import-json" hidden></label>
       <button type="button" class="ghost" data-action="export-csv">Export doses CSV</button>
       <button type="button" class="danger" data-action="clear-all">Erase everything</button>
     </div>
@@ -1186,6 +1186,17 @@ document.addEventListener('change', (e) => {
     });
   }
   if (t.matches('[data-action="import-json"]') && t.files?.[0]) {
+    // A doses CSV can't replace everything; add what it holds instead.
+    if (/\.csv$/i.test(t.files[0].name)) {
+      t.files[0].text().then((txt) => {
+        try {
+          const added = store.mergeJson(txt);
+          const parts = Object.entries(added).map(([k, n]) => `${n} ${k}`);
+          closeModal(); render(); toast(parts.length ? `Added ${parts.join(', ')}` : 'Nothing new in that file');
+        } catch (err) { alert(err.message); }
+      });
+      return;
+    }
     if (!confirm('Restoring replaces everything on this device with the backup. Continue?')) { t.value = ''; return; }
     t.files[0].text().then((txt) => {
       try {
@@ -1229,6 +1240,10 @@ try {
 ui.calc.syringe = S().settings.syringe;
 ui.calc.syringeMl = String(S().settings.syringeMl);
 render();
+
+// Ask the browser to keep this app's data even when storage runs low.
+// (Clearing browsing data for the site still erases it, so keep backups.)
+try { navigator.storage?.persist?.().catch(() => {}); } catch { /* ignore */ }
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   // When a new version's service worker takes over, reload once so the
