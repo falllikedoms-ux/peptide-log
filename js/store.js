@@ -1,4 +1,5 @@
 // Local-only storage. Everything lives in this browser's localStorage.
+import { looksLikeDoseCsv, csvToRecords } from './importer.js';
 
 const KEY = 'peptide-log-v1';
 const COLLECTIONS = ['compounds', 'vials', 'protocols', 'doses', 'checkins', 'labs'];
@@ -105,7 +106,8 @@ export function exportJson() {
 }
 
 export function importJson(text) {
-  const data = JSON.parse(text);
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error('That file is not a Dialed-In / Peptide Log backup.'); }
   if (!data || !Array.isArray(data.doses) || !Array.isArray(data.compounds)) {
     throw new Error('That file is not a Dialed-In / Peptide Log backup.');
   }
@@ -116,8 +118,13 @@ export function importJson(text) {
 // Add records from a file without touching what's already here. Records whose
 // id already exists are skipped; a check-in for a day that already has one is
 // skipped too. Returns counts of what was added.
+// Accepts a JSON backup or a doses CSV export (which rebuilds compounds).
 export function mergeJson(text) {
-  const data = JSON.parse(text);
+  let data;
+  if (looksLikeDoseCsv(text)) data = csvToRecords(text, state.compounds, uid);
+  else {
+    try { data = JSON.parse(text); } catch { throw new Error('That file is not a Dialed-In / Peptide Log backup or doses CSV.'); }
+  }
   if (!data || typeof data !== 'object') throw new Error('That file has nothing to import.');
   const added = {};
   for (const k of COLLECTIONS) {

@@ -1,9 +1,9 @@
 // Offline support. Network first (so a new version shows on the first open
 // when online), falling back to the cached copy when offline.
-const CACHE = 'dialed-in-v4';
+const CACHE = 'dialed-in-v5';
 const FILES = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
-  'js/app.js', 'js/calc.js', 'js/store.js', 'js/health.js',
+  'js/app.js', 'js/calc.js', 'js/store.js', 'js/health.js', 'js/importer.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
