@@ -3,6 +3,7 @@
 // tests/health.test.mjs.
 
 import { parseYmd, ymd, fmt } from './calc.js';
+import { workoutLines } from './workouts.js';
 
 const num = (x) => (x === '' || x === null || x === undefined ? NaN : Number(x));
 const valid = (r) => r && Number.isFinite(num(r.sys)) && Number.isFinite(num(r.dia)) && num(r.sys) > 0 && num(r.dia) > 0;
@@ -131,7 +132,8 @@ export function buildSummary(state, { from, to, appName = 'Dialed-In' }) {
   for (const d of days) {
     const c = state.checkins.find((x) => x.date === d);
     const doses = state.doses.filter((x) => x.date === d).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-    if (!c && !doses.length) continue;
+    const workouts = (state.workouts || []).filter((x) => x.date === d).sort((a, b) => a.day - b.day);
+    if (!c && !doses.length && !workouts.length) continue;
     const dt = parseYmd(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
     lines.push(`## ${dt} (${d})`);
     if (c) {
@@ -154,6 +156,7 @@ export function buildSummary(state, { from, to, appName = 'Dialed-In' }) {
       bits.push(x.reaction && x.reaction !== 'none' ? `reaction: ${x.reaction}` : 'no reaction');
       lines.push(`- Dose${x.time ? ` ${x.time}` : ''}: ${name(x.compoundId)} ${bits.join(', ')}${x.notes ? ` (${x.notes})` : ''}`);
     }
+    for (const w of workouts) lines.push(...workoutLines(w, state.settings?.weightUnit || 'lb'));
     lines.push('');
   }
 
