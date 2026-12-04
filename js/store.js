@@ -2,7 +2,7 @@
 import { looksLikeDoseCsv, csvToRecords } from './importer.js';
 
 const KEY = 'peptide-log-v1';
-const COLLECTIONS = ['compounds', 'vials', 'protocols', 'doses', 'checkins', 'labs'];
+const COLLECTIONS = ['compounds', 'vials', 'protocols', 'doses', 'checkins', 'labs', 'workouts'];
 
 // Same key as the old Peptide Log so existing logs carry over after the rename.
 const VERSION = 2;
@@ -15,10 +15,11 @@ const empty = () => ({
   doses: [],
   checkins: [], // one per day: weight, BP readings, night sweats, notes
   labs: [], // lab panels: date, label, fasted, notes, results[]
+  workouts: [], // one per day of training: sleep, notes, per-exercise sets
   settings: { syringe: 'U-100', syringeMl: 1, weightUnit: 'lb', lastSummaryTo: '', lastBackup: '', backupSnooze: '' },
 });
 
-// v1 (Peptide Log) had no checkins/labs; filling the missing arrays is the
+// v1 (Peptide Log) had no checkins/labs/workouts; filling the missing arrays is the
 // whole migration. Anything unknown is kept as-is.
 function migrate(data) {
   const base = empty();

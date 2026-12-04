@@ -7,6 +7,7 @@ import {
 import {
   bpAverage, bpText, weightTrend, siteRotation, parseLabLines, labLines, labMatrix, buildSummary,
 } from './health.js';
+import { initWorkouts, viewWorkouts, afterRender as afterWorkoutsRender, stopRest } from './workout-ui.js';
 
 const APP = 'Dialed-In';
 
@@ -108,14 +109,15 @@ const ui = {
   stackView: 'cycles',
 };
 
-const TITLES = { today: 'Today', body: 'Body & labs', calc: 'Calculator', history: 'History', stack: 'Stack' };
-const VIEWS = { today: viewToday, body: viewBody, calc: viewCalc, history: viewHistory, stack: viewStack };
+const TITLES = { today: 'Today', work: 'Workouts', body: 'Body & labs', calc: 'Calculator', history: 'History', stack: 'Stack' };
+const VIEWS = { today: viewToday, work: viewWorkouts, body: viewBody, calc: viewCalc, history: viewHistory, stack: viewStack };
 
 function render() {
   $('#title').textContent = TITLES[ui.tab];
   $$('.tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
   $('#view').innerHTML = VIEWS[ui.tab]();
   if (ui.tab === 'calc') updateCalc();
+  if (ui.tab === 'work') afterWorkoutsRender(); else stopRest();
   document.title = `${TITLES[ui.tab]} · ${APP}`;
 }
 
@@ -166,7 +168,7 @@ function alerts() {
 function backupNudge() {
   const s = S();
   const t = today();
-  if (!(s.doses.length || s.checkins.length || s.labs.length)) return '';
+  if (!(s.doses.length || s.checkins.length || s.labs.length || s.workouts.length)) return '';
   if (s.settings.backupSnooze && s.settings.backupSnooze >= t) return '';
   const last = s.settings.lastBackup;
   if (last && last > addDays(t, -7)) return '';
@@ -1033,7 +1035,7 @@ function openSettings() {
     </div>
     <label>Body weight unit<select name="weightUnit">${options(['lb', 'kg'], st.weightUnit)}</select></label>
     <h3>Your data</h3>
-    <p class="muted small">Everything is stored only on this device (${s.doses.length} doses, ${s.checkins.length} check-ins, ${s.labs.length} lab panels, ${s.vials.length} vials, ${s.protocols.length} protocols). ${s.settings.lastBackup ? `Last backup: ${esc(prettyDate(s.settings.lastBackup))}.` : 'Not backed up yet.'} You'll get a reminder on Today after 7 days.</p>
+    <p class="muted small">Everything is stored only on this device (${s.doses.length} doses, ${s.checkins.length} check-ins, ${s.workouts.length} workouts, ${s.labs.length} lab panels, ${s.vials.length} vials, ${s.protocols.length} protocols). ${s.settings.lastBackup ? `Last backup: ${esc(prettyDate(s.settings.lastBackup))}.` : 'Not backed up yet.'} You'll get a reminder on Today after 7 days.</p>
     <div class="actions wrap">
       <button type="button" class="primary" data-action="summary">Copy summary for Claude</button>
       <button type="button" class="ghost" data-action="export-json">Download backup</button>
@@ -1183,7 +1185,7 @@ document.addEventListener('click', (e) => {
     case 'backup-now': backupNow(); return render();
     case 'backup-snooze': store.setSettings({ backupSnooze: today() }); return render();
     case 'clear-all':
-      if (confirm('Erase all doses, check-ins, labs, vials, protocols and compounds on this device? This cannot be undone.')) {
+      if (confirm('Erase all doses, check-ins, workouts, labs, vials, protocols and compounds on this device? This cannot be undone.')) {
         store.clearAll(); closeModal(); render(); toast('Everything erased');
       }
       return;
@@ -1262,6 +1264,7 @@ try {
   const old = { cycles: 'stack', library: 'stack' };
   if (saved && VIEWS[old[saved] || saved]) ui.tab = old[saved] || saved;
 } catch { /* ignore */ }
+initWorkouts({ today, prettyDate, addDays, checkinCard, rerender: render });
 ui.calc.syringe = S().settings.syringe;
 ui.calc.syringeMl = String(S().settings.syringeMl);
 render();

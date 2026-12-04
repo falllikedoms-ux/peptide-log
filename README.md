@@ -7,6 +7,7 @@
 ## What it does
 
 - **Today**: a daily check-in card (weight, fasted or not, AM/PM blood pressure with back-to-back readings averaged, night sweats, notes), doses due today from your protocols, one tap to log them, plus anything else you took. Warns when a vial is low or past its use-by window, or when a site reaction was logged.
+- **Lift**: log the Hard Sets strength program, five days (chest, legs, yoga/abs, shoulders, back). Per-set weight and reps with a one-tap check that fills in last time's weight, a rest timer, last-time numbers under every exercise, +/- set buttons, notes, sleep, and a lat check (Fine / Tight / Sharp) on pulling work. History lists every session. Workouts are included in **Copy summary for Claude**.
 - **Body & labs**: 7-day fasted weight and BP averages, weight trend (fasted only, with a 7-day rolling average), morning BP chart, injection-site rotation (days since each site, next SubQ/IM site to use, recent reactions), and a lab table that lines up every marker across panels. Paste lab results one per line. **Copy summary for Claude** builds a plain-text summary of a date range to paste into a chat.
 - **Calculator**
   - *Reconstitution*: vial amount (mg, mcg or IU) + bacteriostatic water → concentration, units to draw on a U-100 (or U-50/U-40) syringe, mL, doses per vial, with a syringe picture.
@@ -37,5 +38,7 @@ To use it on your phone, host the folder anywhere static. The easiest is GitHub 
 
 - `js/calc.js` – all the math (pure functions, unit tested in `tests/`)
 - `js/store.js` – localStorage persistence, backup/restore
+- `js/workouts.js` – the workout program and its pure helpers (unit tested)
+- `js/workout-ui.js` – the Lift tab
 - `js/app.js` – screens and forms
 - `sw.js`, `manifest.webmanifest` – offline + installable
