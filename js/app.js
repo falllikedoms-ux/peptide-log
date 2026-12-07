@@ -20,7 +20,7 @@ const today = () => ymd(new Date());
 const nowTime = () => new Date().toTimeString().slice(0, 5);
 const S = () => store.get();
 
-const CATEGORIES = { peptide: 'Peptide', hormone: 'Hormone', sarm: 'SARM', amino: 'Amino', other: 'Other' };
+const CATEGORIES = { peptide: 'Peptide', hormone: 'Hormone', sarm: 'SARM', amino: 'Amino', vitamin: 'Vitamin', medication: 'Medication', other: 'Other' };
 const DOSE_UNITS = ['mcg', 'mg', 'g', 'IU', 'mL', 'caps', 'tabs'];
 const VIAL_UNITS = ['mg', 'mcg', 'IU'];
 const ROUTES = ['SubQ', 'IM', 'Oral', 'Nasal', 'Topical', 'Other'];
@@ -954,7 +954,7 @@ function viewLibrary() {
     </section>
     <section>
       <h2>Compounds</h2>
-      <p class="muted small">Peptides, aminos and anything else you track. Defaults fill in the dose form.</p>
+      <p class="muted small">Peptides, hormones, vitamins, medications and anything else you track. Defaults fill in the dose form.</p>
       ${s.compounds.length ? s.compounds.map((c) => `
         <button class="card row as-btn" data-action="edit-compound" data-id="${c.id}">
           <div class="grow"><div class="strong">${esc(c.name)} <span class="tag ${esc(c.category)}">${esc(CATEGORIES[c.category] || c.category)}</span></div>
