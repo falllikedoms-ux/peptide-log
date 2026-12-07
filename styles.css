@@ -16,6 +16,8 @@
   --other: #fce7f3; --other-t: #9d174d;
   --hormone: #fef3c7; --hormone-t: #92400e;
   --sarm: #fee2e2; --sarm-t: #991b1b;
+  --vitamin: #ecfccb; --vitamin-t: #3f6212;
+  --medication: #cffafe; --medication-t: #155e75;
   --s1: #0f766e; --s2: #94a3b8; --s3: #c2410c;
   --radius: 14px;
   --tabbar-h: 64px;
@@ -41,6 +43,8 @@
     --other: #500724; --other-t: #fbcfe8;
     --hormone: #451a03; --hormone-t: #fde68a;
     --sarm: #450a0a; --sarm-t: #fecaca;
+    --vitamin: #1a2e05; --vitamin-t: #d9f99d;
+    --medication: #083344; --medication-t: #a5f3fc;
     --s1: #2dd4bf; --s2: #64748b; --s3: #fb923c;
     color-scheme: dark;
   }
@@ -214,6 +218,8 @@ dialog form { display: flex; flex-direction: column; max-height: inherit; }
 /* ---- Dialed-In additions ---- */
 .tag.hormone { background: var(--hormone); color: var(--hormone-t); }
 .tag.sarm { background: var(--sarm); color: var(--sarm-t); }
+.tag.vitamin { background: var(--vitamin); color: var(--vitamin-t); }
+.tag.medication { background: var(--medication); color: var(--medication-t); }
 .mt { margin-top: 16px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; }
 .warn-inline { color: var(--warn); }

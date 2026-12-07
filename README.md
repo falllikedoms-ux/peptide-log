@@ -17,7 +17,7 @@
   - *Vial duration*: how many days a vial lasts at your schedule.
 - **History**: every dose grouped by day, filter by type or compound, 7-day totals, CSV export.
 - **Stack → Protocols**: repeating schedules (daily, every N days, or set weekdays), several times a day, start/end dates, weeks on / weeks off, linked to a vial so it estimates when the vial runs out.
-- **Stack → Vials & compounds**: vials with amount left (subtracts logged doses), concentration, mix date and use-by days, lot number. Compounds are tagged Peptide, Hormone, SARM, Amino or Other and carry a default dose, unit and route.
+- **Stack → Vials & compounds**: vials with amount left (subtracts logged doses), concentration, mix date and use-by days, lot number. Compounds are tagged Peptide, Hormone, SARM, Amino, Vitamin, Medication or Other and carry a default dose, unit and route.
 - **Doses** record route, site (with a suggested next site) and any reaction.
 - **Settings**: default syringe, summary for Claude, backup to a JSON file, add entries from a file (merges, keeps what's there), restore (replaces), erase.
 
