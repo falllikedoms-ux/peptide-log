@@ -29,6 +29,7 @@ const SITES = [
   'Glute L', 'Glute R', 'Ventroglute L', 'Ventroglute R', 'Thigh L', 'Thigh R', 'Deltoid L', 'Deltoid R', 'Other',
 ];
 const SUBQ_ROTATION = SITES.slice(0, 4);
+const NO_SITE_ROUTES = ['Oral'];
 const IM_ROTATION = ['Glute L', 'Glute R', 'Ventroglute L', 'Ventroglute R', 'Thigh L', 'Thigh R', 'Deltoid L', 'Deltoid R'];
 const REACTIONS = [['none', 'None'], ['redness', 'Redness'], ['itch', 'Itch'], ['swelling', 'Swelling'], ['lump', 'Lump'], ['sore', 'Sore / pain'], ['other', 'Other (see notes)']];
 const RED_FLAGS = 'Spreading redness, warmth, increasing pain, a hard painful lump or fever: get it checked.';
@@ -288,10 +289,10 @@ function openDoseForm(dose = {}) {
     </div>
     <div class="grid2">
       <label>Route<select name="route" data-live="dose">${options(ROUTES, d.route)}</select></label>
-      <label>Site<select name="site">${options(withValue([['', '—'], ...SITES], d.site), d.site)}</select></label>
+      <label id="site-field">Site<select name="site">${options(withValue([['', '—'], ...SITES], d.site), d.site)}</select></label>
     </div>
     <div class="muted small" id="site-hint"></div>
-    <label>Reaction<select name="reaction">${options(REACTIONS, d.reaction || 'none')}</select></label>
+    <label id="reaction-field">Reaction<select name="reaction">${options(REACTIONS, d.reaction || 'none')}</select></label>
     <label>Notes<textarea name="notes" rows="2">${esc(d.notes)}</textarea></label>
   `, {
     onSubmit(f) {
@@ -300,10 +301,13 @@ function openDoseForm(dose = {}) {
       store.upsert('doses', {
         ...dose, compoundId: f.compoundId, vialId: f.vialId, amount, unit: f.unit,
         units: drawUnits(vial, amount, f.unit) ?? undefined,
-        date: f.date, time: f.time, route: f.route, site: f.site, reaction: f.reaction, notes: f.notes.trim(),
+        date: f.date, time: f.time, route: f.route,
+        site: NO_SITE_ROUTES.includes(f.route) ? '' : (f.site || ''),
+        reaction: NO_SITE_ROUTES.includes(f.route) ? 'none' : (f.reaction || 'none'),
+        notes: f.notes.trim(),
       });
       toast(isNew ? 'Dose logged' : 'Dose saved');
-      if (f.reaction && f.reaction !== 'none') setTimeout(() => toast(RED_FLAGS), 2300);
+      if (!NO_SITE_ROUTES.includes(f.route) && f.reaction && f.reaction !== 'none') setTimeout(() => toast(RED_FLAGS), 2300);
     },
     onDelete: isNew ? null : () => { store.remove('doses', dose.id); toast('Dose deleted'); },
     onLive(form, changed) {
@@ -317,6 +321,11 @@ function openDoseForm(dose = {}) {
       }
       if (['init', 'compoundId', 'route'].includes(changed)) {
         const route = form.route.value;
+        // No injection site (or site reaction) for oral doses.
+        const noSite = NO_SITE_ROUTES.includes(route);
+        $('#site-field').hidden = noSite;
+        $('#reaction-field').hidden = noSite;
+        if (noSite) { form.site.value = ''; form.reaction.value = 'none'; }
         const rot = route === 'IM' ? IM_ROTATION : route === 'SubQ' ? SUBQ_ROTATION : null;
         const hint = $('#site-hint');
         if (rot) {
