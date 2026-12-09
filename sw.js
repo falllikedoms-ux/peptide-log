@@ -1,6 +1,6 @@
 // Offline support. Network first (so a new version shows on the first open
 // when online), falling back to the cached copy when offline.
-const CACHE = 'dialed-in-v8';
+const CACHE = 'dialed-in-v9';
 const FILES = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/calc.js', 'js/store.js', 'js/health.js', 'js/importer.js',
