@@ -231,3 +231,45 @@ export function fmtMass(mcg) {
 export function fmtBase(value, baseUnit) {
   return baseUnit === 'IU' ? `${fmt(value, 2)} IU` : fmtMass(value);
 }
+
+// What a day's protocols call for, and which logged dose covers each slot.
+// A dose linked to the protocol slot counts first; after that, a dose of the
+// same compound on that date that isn't linked to any live protocol (e.g. one
+// logged on its own before the protocol existed) fills the next open slot, in
+// time order. Each dose covers at most one slot.
+export function scheduledDoses(protocols = [], doses = [], date) {
+  const live = new Set(protocols.map((p) => p.id));
+  const items = [];
+  for (const p of protocols) {
+    if (p.active === false || !isScheduledOn(p, date)) continue;
+    const times = (p.times && p.times.length) ? p.times : [''];
+    times.forEach((time, slot) => items.push({ p, time, slot, done: null, matched: false }));
+  }
+  items.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  const used = new Set();
+  const today = doses.filter((d) => d.date === date);
+  for (const it of items) {
+    const d = today.find((x) => !used.has(x.id) && x.protocolId === it.p.id && Number(x.slot || 0) === it.slot);
+    if (d) { it.done = d; used.add(d.id); }
+  }
+  const free = today
+    .filter((x) => !x.protocolId || !live.has(x.protocolId))
+    .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  for (const it of items) {
+    if (it.done) continue;
+    const d = free.find((x) => !used.has(x.id) && x.compoundId === it.p.compoundId);
+    if (d) { it.done = d; it.matched = true; used.add(d.id); }
+  }
+  return items;
+}
+
+// Doses that count toward a protocol: linked ones plus matched ones.
+export function protocolDoseCount(p, protocols = [], doses = []) {
+  let n = doses.filter((d) => d.protocolId === p.id).length;
+  const live = new Set(protocols.map((x) => x.id));
+  const dates = new Set(doses.filter((d) => d.compoundId === p.compoundId && (!d.protocolId || !live.has(d.protocolId))).map((d) => d.date));
+  for (const date of dates) {
+    n += scheduledDoses(protocols, doses, date).filter((it) => it.p.id === p.id && it.matched).length;
+  }
+  return n;
+}

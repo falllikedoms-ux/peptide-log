@@ -32,7 +32,9 @@ export function parseCsv(text = '') {
 }
 
 export const looksLikeDoseCsv = (text = '') => {
-  const first = String(text).replace(/^﻿/, '').split(/\r?\n/, 1)[0].toLowerCase();
+  const body = String(text).replace(/^﻿/, '').trimStart();
+  if (body.startsWith('{') || body.startsWith('[')) return false; // JSON, even on one line
+  const first = body.split(/\r?\n/, 1)[0].toLowerCase();
   return first.includes('compound') && first.includes('date');
 };
 
