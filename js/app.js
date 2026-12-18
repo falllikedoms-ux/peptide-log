@@ -1,7 +1,7 @@
 import * as store from './store.js';
 import {
   reconstitute, doseFromUnits, waterForTarget, weightBasedDose, vialDuration,
-  isScheduledOn, cyclePhase, dosesPerWeek, vialRemaining, vialAge,
+  isScheduledOn, cyclePhase, dosesPerWeek, vialRemaining, vialAge, scheduledDoses, protocolDoseCount,
   ymd, parseYmd, fmt, fmtBase, toBase, sameKind, unitsPerMl,
 } from './calc.js';
 import {
@@ -132,17 +132,7 @@ function go(tab) {
 // ---------- Today ----------
 
 function scheduledItems(date) {
-  const items = [];
-  for (const p of S().protocols) {
-    if (p.active === false) continue;
-    if (!isScheduledOn(p, date)) continue;
-    const times = (p.times && p.times.length) ? p.times : [''];
-    times.forEach((time, slot) => {
-      const done = S().doses.find((d) => d.protocolId === p.id && d.date === date && Number(d.slot || 0) === slot);
-      items.push({ p, time, slot, done });
-    });
-  }
-  return items.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  return scheduledDoses(S().protocols, S().doses, date);
 }
 
 function alerts() {
@@ -852,7 +842,7 @@ function viewCycles() {
         : ph.phase === 'on' ? `<span class="tag on">On${ph.of ? ` · day ${ph.day}/${ph.of}` : ` · day ${ph.day}`}</span>`
         : ph.phase === 'off' ? `<span class="tag off">Off · day ${ph.day}/${ph.of}</span>`
         : `<span class="tag">${esc(ph.phase)}</span>`;
-      const taken = s.doses.filter((d) => d.protocolId === p.id).length;
+      const taken = protocolDoseCount(p, s.protocols, s.doses);
       return `
       <button class="card as-btn" data-action="edit-protocol" data-id="${p.id}">
         <div class="row"><div class="strong grow">${esc(protocolLabel(p))}</div>${badge}</div>

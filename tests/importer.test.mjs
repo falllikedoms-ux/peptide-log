@@ -47,3 +47,10 @@ test('a dose CSV run twice gives the same dose ids', () => {
   const b = csvToRecords(OLD, [{ id: 'x', name: 'BPC-157' }]).doses[0].id;
   assert.equal(a, b);
 });
+
+test('one-line JSON is not mistaken for a doses CSV', async () => {
+  const { looksLikeDoseCsv } = await import('../js/importer.js');
+  assert.equal(looksLikeDoseCsv('{"compounds":[{"name":"x"}],"doses":[{"date":"2026-12-16"}]}'), false);
+  assert.equal(looksLikeDoseCsv('  [{"compound":"x","date":"2026-12-16"}]'), false);
+  assert.equal(looksLikeDoseCsv('date,compound,amount\n2026-12-16,x,1'), true);
+});
