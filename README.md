@@ -6,7 +6,7 @@
 
 ## What it does
 
-- **Today**: a daily check-in card (weight, fasted or not, AM/PM blood pressure with back-to-back readings averaged, night sweats, notes), doses due today from your protocols, one tap to log them, plus anything else you took. Warns when a vial is low or past its use-by window, or when a site reaction was logged.
+- **Today**: a daily check-in card (weight, fasted or not, AM/PM blood pressure with back-to-back readings averaged, night sweats, notes), doses due today from your protocols, one tap to log them, plus anything else you took. Warns when a vial is low or past its use-by window, when a supplement bottle is close to running out, or when a site reaction was logged.
 - **Lift**: log the Hard Sets strength program, five days (chest, legs, yoga/abs, shoulders, back). Per-set weight and reps with a one-tap check that fills in last time's weight, a rest timer, last-time numbers under every exercise, +/- set buttons, notes, sleep, and a lat check (Fine / Tight / Sharp) on pulling work. History lists every session. Workouts are included in **Copy summary for Claude**.
 - **Body & labs**: 7-day fasted weight and BP averages, weight trend (fasted only, with a 7-day rolling average), morning BP chart, injection-site rotation (days since each site, next SubQ/IM site to use, recent reactions), and a lab table that lines up every marker across panels. Paste lab results one per line. **Copy summary for Claude** builds a plain-text summary of a date range to paste into a chat.
 - **Calculator**
@@ -17,7 +17,7 @@
   - *Vial duration*: how many days a vial lasts at your schedule.
 - **History**: every dose grouped by day, filter by type or compound, 7-day totals, CSV export.
 - **Stack → Protocols**: repeating schedules (daily, every N days, or set weekdays), several times a day, start/end dates, weeks on / weeks off, linked to a vial so it estimates when the vial runs out.
-- **Stack → Vials & compounds**: vials with amount left (subtracts logged doses), concentration, mix date and use-by days, lot number. Compounds are tagged Peptide, Hormone, SARM, Amino, Vitamin, Medication or Other and carry a default dose, unit and route.
+- **Stack → Vials, bottles & compounds**: vials with amount left (subtracts logged doses), concentration, mix date and use-by days, lot number. Bottles (caps, tabs, softgels, gummies, scoops) count down as you log doses from them, estimate the run-out date from your last 14 days of use (or your protocols), and raise a reorder alert on Today when days left reach your alert window (7 by default). Compounds are tagged Peptide, Hormone, SARM, Amino, Vitamin, Medication or Other and carry a default dose, unit and route.
 - **Doses** record route, site (with a suggested next site) and any reaction.
 - **Settings**: default syringe, summary for Claude, backup to a JSON file, add entries from a file (merges, keeps what's there), restore (replaces), erase.
 

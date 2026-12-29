@@ -3,6 +3,7 @@ import {
   reconstitute, doseFromUnits, waterForTarget, weightBasedDose, vialDuration,
   isScheduledOn, cyclePhase, dosesPerWeek, vialRemaining, vialAge, scheduledDoses, protocolDoseCount,
   ymd, parseYmd, fmt, fmtBase, toBase, sameKind, unitsPerMl,
+  COUNT_UNITS, isBottle, bottleStatus,
 } from './calc.js';
 import {
   bpAverage, bpText, weightTrend, siteRotation, parseLabLines, labLines, labMatrix, buildSummary,
@@ -21,7 +22,8 @@ const nowTime = () => new Date().toTimeString().slice(0, 5);
 const S = () => store.get();
 
 const CATEGORIES = { peptide: 'Peptide', hormone: 'Hormone', sarm: 'SARM', amino: 'Amino', vitamin: 'Vitamin', medication: 'Medication', other: 'Other' };
-const DOSE_UNITS = ['mcg', 'mg', 'g', 'IU', 'mL', 'caps', 'tabs'];
+const DOSE_UNITS = ['mcg', 'mg', 'g', 'IU', 'mL', 'caps', 'tabs', 'softgels', 'gummies', 'scoops'];
+const STRENGTH_UNITS = ['mg', 'mcg', 'g', 'IU'];
 const VIAL_UNITS = ['mg', 'mcg', 'IU'];
 const ROUTES = ['SubQ', 'IM', 'Oral', 'Nasal', 'Topical', 'Other'];
 const SITES = [
@@ -66,8 +68,15 @@ function toast(msg) {
   toast.timer = setTimeout(() => t.classList.remove('show'), 2200);
 }
 
+function bottleLeftText(b, st = bottleStatus(b, S().doses, today(), S().protocols)) {
+  let txt = `${fmt(st.left, 1)} ${b.countUnit || 'caps'} left`;
+  if (st.daysLeft !== null) txt += ` · ~${fmt(Math.floor(st.daysLeft), 0)} day${Math.floor(st.daysLeft) === 1 ? '' : 's'}`;
+  return txt;
+}
+
 function vialLabel(v) {
   const c = compoundName(v.compoundId);
+  if (isBottle(v)) return `${c} · bottle (${bottleLeftText(v)})`;
   const r = vialRemaining(v, S().doses);
   return `${c} · ${fmt(v.amount)} ${v.unit} vial (${fmtBase(r.left, r.baseUnit)} left)`;
 }
@@ -145,6 +154,17 @@ function alerts() {
   }
   for (const v of S().vials) {
     if (v.finished) continue;
+    if (isBottle(v)) {
+      const st = bottleStatus(v, S().doses, t, S().protocols);
+      if (!st.low) continue;
+      const name = compoundName(v.compoundId);
+      if (st.left <= 0) out.push(`${esc(name)} bottle is empty. Restock, then mark it finished and add the new bottle.`);
+      else {
+        const when = st.daysLeft !== null ? `, about ${fmt(Math.floor(st.daysLeft), 0)} day${Math.floor(st.daysLeft) === 1 ? '' : 's'} (out around ${esc(prettyDate(addDays(t, Math.floor(st.daysLeft))))})` : '';
+        out.push(`${esc(name)} is running low: ${esc(fmt(st.left, 1))} ${esc(v.countUnit || 'caps')} left${when}. Time to reorder.`);
+      }
+      continue;
+    }
     const age = vialAge(v, t);
     const r = vialRemaining(v, S().doses);
     const name = compoundName(v.compoundId);
@@ -265,7 +285,7 @@ function openDoseForm(dose = {}) {
     <label>Compound
       <select name="compoundId" data-live="dose">${options(s.compounds.map((x) => [x.id, x.name]), d.compoundId)}</select>
     </label>
-    <label>From vial <span class="muted small">(optional, tracks what's left)</span>
+    <label>From vial or bottle <span class="muted small">(optional, tracks what's left)</span>
       <select name="vialId" data-live="dose"></select>
     </label>
     <div class="grid2">
@@ -337,7 +357,7 @@ function openDoseForm(dose = {}) {
       if (u !== null) {
         box.innerHTML = `Draw <b>${fmt(u, 1)} units</b> on a ${esc(S().settings.syringe)} syringe (${fmt(u / unitsPerMl(S().settings.syringe), 3)} mL)`;
         box.hidden = false;
-      } else if (vial && !sameKind(vial.unit, form.unit.value)) {
+      } else if (vial && !isBottle(vial) && !sameKind(vial.unit, form.unit.value)) {
         box.textContent = `This vial is measured in ${vial.unit}; pick a matching unit to work out the draw.`;
         box.hidden = false;
       } else box.hidden = true;
@@ -813,7 +833,7 @@ function viewStack() {
   return `
     <div class="seg">
       <button data-action="stack-view" data-v="cycles" class="${ui.stackView === 'cycles' ? 'active' : ''}">Protocols</button>
-      <button data-action="stack-view" data-v="library" class="${ui.stackView === 'library' ? 'active' : ''}">Vials & compounds</button>
+      <button data-action="stack-view" data-v="library" class="${ui.stackView === 'library' ? 'active' : ''}">Vials, bottles &amp; compounds</button>
     </div>
     ${ui.stackView === 'cycles' ? viewCycles() : viewLibrary()}`;
 }
@@ -830,7 +850,10 @@ function viewCycles() {
       const ph = cyclePhase(p, t);
       const vial = store.byId('vials', p.vialId);
       let runout = '';
-      if (vial && sameKind(vial.unit, p.unit)) {
+      if (vial && isBottle(vial)) {
+        const st = bottleStatus(vial, s.doses, t, s.protocols);
+        runout = st.daysLeft !== null ? `Bottle lasts about ${fmt(Math.floor(st.daysLeft), 0)} more days` : `${fmt(st.left, 1)} ${vial.countUnit || 'caps'} left`;
+      } else if (vial && sameKind(vial.unit, p.unit)) {
         const r = vialRemaining(vial, s.doses);
         const perWeek = dosesPerWeek(p);
         if (perWeek > 0) {
@@ -886,7 +909,7 @@ function openProtocolForm(p = {}) {
       <label>Weeks on<input name="weeksOn" type="number" min="0" step="1" value="${esc(d.weeksOn)}" placeholder="e.g. 8"></label>
       <label>Weeks off<input name="weeksOff" type="number" min="0" step="1" value="${esc(d.weeksOff)}" placeholder="e.g. 4"></label>
     </div>
-    <label>Draw from vial<select name="vialId"></select></label>
+    <label>Draw from vial or bottle<select name="vialId"></select></label>
     <label class="check"><input type="checkbox" name="active" ${d.active !== false ? 'checked' : ''}> Active</label>
     <label>Notes<textarea name="notes" rows="2">${esc(d.notes)}</textarea></label>
   `, {
@@ -925,9 +948,25 @@ function openProtocolForm(p = {}) {
 function viewLibrary() {
   const s = S();
   const t = today();
-  const active = s.vials.filter((v) => !v.finished);
+  const active = s.vials.filter((v) => !v.finished && !isBottle(v));
+  const bottles = s.vials.filter((v) => !v.finished && isBottle(v));
   const finished = s.vials.filter((v) => v.finished);
+  const bottleCard = (b) => {
+    const st = bottleStatus(b, s.doses, t, s.protocols);
+    const pct = st.total ? (st.left / st.total) * 100 : 0;
+    const out = st.daysLeft !== null ? ` · out around ${esc(prettyDate(addDays(t, Math.floor(st.daysLeft))))}` : '';
+    return `
+      <button class="card as-btn" data-action="edit-vial" data-id="${b.id}">
+        <div class="row"><div class="strong grow">${esc(compoundName(b.compoundId))}${b.brand ? ` <span class="muted small">${esc(b.brand)}</span>` : ''}</div>
+          ${b.finished ? '<span class="tag">Finished</span>' : st.low ? '<span class="tag off">Reorder</span>' : ''}</div>
+        <div class="bar"><span style="width:${pct.toFixed(1)}%" class="${st.low ? 'low' : ''}"></span></div>
+        <div class="muted small">${esc(fmt(st.left, 1))} of ${esc(fmt(st.total, 1))} ${esc(b.countUnit || 'caps')} left${st.daysLeft !== null ? ` · ~${esc(fmt(Math.floor(st.daysLeft), 0))} days` : ''}${out}
+          ${b.perPill ? ` · ${esc(fmt(Number(b.perPill), 3))} ${esc(b.perPillUnit)} each` : ''}
+          · alert at ${esc(fmt(st.alertDays, 0))} days</div>
+      </button>`;
+  };
   const vialCard = (v) => {
+    if (isBottle(v)) return bottleCard(v);
     const r = vialRemaining(v, s.doses);
     const age = vialAge(v, t);
     const pct = r.total ? (r.left / r.total) * 100 : 0;
@@ -948,7 +987,13 @@ function viewLibrary() {
       <h2>Vials</h2>
       ${active.length ? active.map(vialCard).join('') : '<p class="empty">No vials yet.</p>'}
       <div class="actions"><button class="primary" data-action="new-vial">+ Add vial</button></div>
-      ${finished.length ? `<button class="link" data-action="toggle-finished">${ui.showFinished ? 'Hide' : 'Show'} ${finished.length} finished vial${finished.length === 1 ? '' : 's'}</button>
+    </section>
+    <section>
+      <h2>Bottles</h2>
+      <p class="muted small">Pills, softgels and scoops. Log doses from a bottle and you'll get a reorder alert on Today when it's close to running out.</p>
+      ${bottles.length ? bottles.map(bottleCard).join('') : '<p class="empty">No bottles yet.</p>'}
+      <div class="actions"><button class="primary" data-action="new-bottle">+ Add bottle</button></div>
+      ${finished.length ? `<button class="link" data-action="toggle-finished">${ui.showFinished ? 'Hide' : 'Show'} ${finished.length} finished vial${finished.length === 1 ? '' : 's'} and bottles</button>
         ${ui.showFinished ? finished.map(vialCard).join('') : ''}` : ''}
     </section>
     <section>
@@ -986,7 +1031,51 @@ function openCompoundForm(c = {}) {
   });
 }
 
+function openBottleForm(b = {}) {
+  const s = S();
+  if (!s.compounds.length) { toast('Add a compound first'); openCompoundForm(); return; }
+  const isNew = !b.id;
+  const pick = s.compounds.find((c) => c.category === 'vitamin') || s.compounds[0];
+  const d = { compoundId: pick.id, count: '', countUnit: 'caps', perPill: '', perPillUnit: 'mg', openedOn: today(), alertDays: 7, brand: '', cost: '', notes: '', finished: false, ...b };
+  const st = isNew ? null : bottleStatus(b, s.doses, today(), s.protocols);
+  openModal(isNew ? 'New bottle' : 'Edit bottle', `
+    <label>Compound<select name="compoundId">${options(s.compounds.map((x) => [x.id, x.name]), d.compoundId)}</select></label>
+    <div class="grid2">
+      <label>${isNew ? 'Count in bottle now' : 'Count when added'}<input name="count" type="number" inputmode="decimal" step="any" min="0" required value="${esc(d.count)}" placeholder="e.g. 120"></label>
+      <label>Of<select name="countUnit">${options(COUNT_UNITS, d.countUnit)}</select></label>
+    </div>
+    <div class="grid2">
+      <label>Strength each <span class="muted small">(optional)</span><input name="perPill" type="number" inputmode="decimal" step="any" min="0" value="${esc(d.perPill)}" placeholder="e.g. 2000"></label>
+      <label>Unit<select name="perPillUnit">${options(STRENGTH_UNITS, d.perPillUnit)}</select></label>
+    </div>
+    <p class="muted small">Doses logged as caps/tabs count one for one. Doses logged in mg or IU are divided by the strength each (so 600 mg from 300 mg caps = 2).</p>
+    <div class="grid2">
+      <label>Opened on<input name="openedOn" type="date" value="${esc(d.openedOn)}"></label>
+      <label>Alert when days left ≤<input name="alertDays" type="number" min="0" step="1" value="${esc(d.alertDays)}"></label>
+    </div>
+    <div class="grid2">
+      <label>Brand<input name="brand" value="${esc(d.brand)}"></label>
+      <label>Cost <span class="muted small">(optional)</span><input name="cost" type="number" inputmode="decimal" step="any" min="0" value="${esc(d.cost)}"></label>
+    </div>
+    <label>Notes<textarea name="notes" rows="2">${esc(d.notes)}</textarea></label>
+    ${st ? `<p class="muted small">Now: ${esc(bottleLeftText(b, st))} (${esc(fmt(st.used, 1))} used from this bottle).</p>` : ''}
+    <label class="check"><input type="checkbox" name="finished" ${d.finished ? 'checked' : ''}> Finished / empty</label>
+  `, {
+    onSubmit(f, form) {
+      store.upsert('vials', {
+        ...b, kind: 'bottle', compoundId: f.compoundId, count: Number(f.count), countUnit: f.countUnit,
+        perPill: f.perPill === '' ? '' : Number(f.perPill), perPillUnit: f.perPill === '' ? '' : f.perPillUnit,
+        openedOn: f.openedOn, alertDays: f.alertDays === '' ? 7 : Number(f.alertDays),
+        brand: f.brand.trim(), cost: f.cost === '' ? '' : Number(f.cost), notes: f.notes.trim(), finished: form.finished.checked,
+      });
+      toast('Bottle saved');
+    },
+    onDelete: isNew ? null : () => { store.remove('vials', b.id); toast('Bottle deleted'); },
+  });
+}
+
 function openVialForm(v = {}) {
+  if (isBottle(v)) return openBottleForm(v);
   const s = S();
   if (!s.compounds.length) { toast('Add a compound first'); openCompoundForm(); return; }
   const isNew = !v.id;
@@ -1034,7 +1123,7 @@ function openSettings() {
     </div>
     <label>Body weight unit<select name="weightUnit">${options(['lb', 'kg'], st.weightUnit)}</select></label>
     <h3>Your data</h3>
-    <p class="muted small">Everything is stored only on this device (${s.doses.length} doses, ${s.checkins.length} check-ins, ${s.workouts.length} workouts, ${s.labs.length} lab panels, ${s.vials.length} vials, ${s.protocols.length} protocols). ${s.settings.lastBackup ? `Last backup: ${esc(prettyDate(s.settings.lastBackup))}.` : 'Not backed up yet.'} You'll get a reminder on Today after 7 days.</p>
+    <p class="muted small">Everything is stored only on this device (${s.doses.length} doses, ${s.checkins.length} check-ins, ${s.workouts.length} workouts, ${s.labs.length} lab panels, ${s.vials.length} vials and bottles, ${s.protocols.length} protocols). ${s.settings.lastBackup ? `Last backup: ${esc(prettyDate(s.settings.lastBackup))}.` : 'Not backed up yet.'} You'll get a reminder on Today after 7 days.</p>
     <div class="actions wrap">
       <button type="button" class="primary" data-action="summary">Copy summary for Claude</button>
       <button type="button" class="ghost" data-action="export-json">Download backup</button>
@@ -1074,7 +1163,7 @@ function exportCsv() {
     const v = store.byId('vials', d.vialId);
     const p = store.byId('protocols', d.protocolId);
     return [d.date, d.time, c?.name, c?.category, d.amount, d.unit, d.units != null ? fmt(d.units, 2) : '', d.route, d.site, d.reaction && d.reaction !== 'none' ? d.reaction : '',
-      v ? `${v.amount} ${v.unit}${v.lot ? ` lot ${v.lot}` : ''}` : '', p ? protocolLabel(p) : '', d.notes].map(q).join(',');
+      v ? (isBottle(v) ? `bottle ${v.count} ${v.countUnit}${v.brand ? ` ${v.brand}` : ''}` : `${v.amount} ${v.unit}${v.lot ? ` lot ${v.lot}` : ''}`) : '', p ? protocolLabel(p) : '', d.notes].map(q).join(',');
   });
   download(`dialed-in-doses-${today()}.csv`, [head.join(','), ...rows].join('\n'), 'text/csv');
 }
@@ -1165,6 +1254,7 @@ document.addEventListener('click', (e) => {
     case 'new-protocol': return openProtocolForm();
     case 'edit-protocol': return openProtocolForm({ ...store.byId('protocols', id) });
     case 'new-vial': return openVialForm();
+    case 'new-bottle': return openBottleForm();
     case 'edit-vial': return openVialForm({ ...store.byId('vials', id) });
     case 'new-compound': return openCompoundForm();
     case 'edit-compound': return openCompoundForm({ ...store.byId('compounds', id) });

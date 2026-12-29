@@ -207,6 +207,54 @@ export function vialRemaining(vial, doses) {
   return { total, used, left: Math.max(0, total - used), baseUnit: isMass(vial.unit) ? 'mcg' : 'IU' };
 }
 
+// ---------- Bottles (pills, softgels, scoops) ----------
+
+export const COUNT_UNITS = ['caps', 'tabs', 'softgels', 'gummies', 'scoops', 'pills'];
+export const isBottle = (v) => v?.kind === 'bottle';
+
+// How many pills one logged dose takes out of a bottle. A dose logged in a
+// count unit ("2 caps") is that many; a dose in mg/mcg/IU is divided by the
+// bottle's strength per pill when that is known; otherwise it counts as 1.
+export function pillsForDose(bottle, dose) {
+  const a = Number(dose?.amount);
+  if (!(a > 0)) return 0;
+  if (COUNT_UNITS.includes(dose.unit)) return a;
+  const per = Number(bottle.perPill);
+  if (per > 0 && bottle.perPillUnit && sameKind(dose.unit, bottle.perPillUnit)) {
+    return toBase(a, dose.unit) / toBase(per, bottle.perPillUnit);
+  }
+  return 1;
+}
+
+// What's left in a bottle and roughly when it runs out.
+// Use rate comes from the last 14 days of doses taken from this bottle; with
+// fewer than 3 days of history it falls back to the active protocols for the
+// same compound. Low = empty, or at/under the alert window, or (no rate) 15% left.
+export function bottleStatus(bottle, doses = [], today, protocols = []) {
+  const total = Number(bottle.count) || 0;
+  const mine = doses.filter((d) => d.vialId === bottle.id);
+  const used = mine.reduce((sum, d) => sum + pillsForDose(bottle, d), 0);
+  const left = Math.max(0, total - used);
+
+  let perDay = null;
+  const opened = bottle.openedOn || mine.map((d) => d.date).sort()[0] || today;
+  const windowStart = [opened, ymd(new Date(parseYmd(today).getTime() - 13 * 86_400_000))].sort()[1];
+  const days = daysBetween(windowStart, today) + 1;
+  const recent = mine.filter((d) => d.date >= windowStart && d.date <= today)
+    .reduce((sum, d) => sum + pillsForDose(bottle, d), 0);
+  if (days >= 3 && recent > 0) perDay = recent / days;
+  if (perDay === null) {
+    const plan = protocols
+      .filter((p) => p.active !== false && (p.vialId === bottle.id || p.compoundId === bottle.compoundId))
+      .reduce((sum, p) => sum + (dosesPerWeek(p) / 7) * pillsForDose(bottle, { amount: p.dose, unit: p.unit }), 0);
+    if (plan > 0) perDay = plan;
+  }
+  const daysLeft = perDay ? left / perDay : null;
+  const alertDays = Number(bottle.alertDays) >= 0 && bottle.alertDays !== '' ? Number(bottle.alertDays) : 7;
+  const low = total > 0 && (left <= 0 || (daysLeft !== null ? daysLeft <= alertDays : left / total <= 0.15));
+  return { total, used, left, perDay, daysLeft, alertDays, low };
+}
+
 // Days since mixing, and whether it's past its use-by window.
 export function vialAge(vial, today) {
   if (!vial.mixedOn) return null;
